@@ -106,6 +106,12 @@ export function finishReasonOf(stop) {
     if (stop === 'refusal') return 'content_filter';
     return 'stop';
 }
+function nonemptyStopSequences(stop) {
+    const sequences = typeof stop === 'string' ? [
+        stop
+    ] : Array.isArray(stop) ? stop : [];
+    return sequences.filter((sequence)=>sequence !== '');
+}
 export function anthropicToOpenAI(body, model) {
     const messages = [];
     const system = textOf(body.system);
@@ -363,10 +369,8 @@ export function openAIToAnthropicRequest(body, model) {
     if (systemParts.length > 0) out.system = systemParts.join('\n');
     if (typeof body.temperature === 'number') out.temperature = body.temperature;
     if (typeof body.top_p === 'number') out.top_p = body.top_p;
-    if (typeof body.stop === 'string') out.stop_sequences = [
-        body.stop
-    ];
-    else if (Array.isArray(body.stop) && body.stop.length > 0) out.stop_sequences = body.stop;
+    const stops = nonemptyStopSequences(body.stop);
+    if (stops.length > 0) out.stop_sequences = stops;
     if (Array.isArray(body.tools)) {
         const tools = body.tools.flatMap((raw)=>{
             if (!isRecord(raw) || !isRecord(raw.function) || typeof raw.function.name !== 'string') return [];
@@ -719,10 +723,8 @@ export function openAIToGeminiRequest(body, model) {
     if (typeof body.seed === 'number') generationConfig.seed = body.seed;
     if (typeof body.frequency_penalty === 'number') generationConfig.frequencyPenalty = body.frequency_penalty;
     if (typeof body.presence_penalty === 'number') generationConfig.presencePenalty = body.presence_penalty;
-    if (typeof body.stop === 'string') generationConfig.stopSequences = [
-        body.stop
-    ];
-    else if (Array.isArray(body.stop) && body.stop.length > 0) generationConfig.stopSequences = body.stop;
+    const stops = nonemptyStopSequences(body.stop);
+    if (stops.length > 0) generationConfig.stopSequences = stops;
     const format = isRecord(body.response_format) ? body.response_format.type : undefined;
     if (format === 'json_object' || format === 'json_schema' || body.json === true) generationConfig.responseMimeType = 'application/json';
     if (Object.keys(generationConfig).length > 0) out.generationConfig = generationConfig;

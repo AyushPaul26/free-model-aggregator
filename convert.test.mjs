@@ -200,6 +200,29 @@ test('single stop string and stop array survive both OpenAI conversions', () => 
   assert.equal(arrGemini.status, 0, arrGemini.stderr);
   assert.deepEqual(JSON.parse(arrGemini.stdout).generationConfig.stopSequences, ['END', 'DONE']);
 });
+for (const [route, field] of [
+  ['openai-to-anthropic', 'stop_sequences'],
+  ['openai-to-gemini', 'stopSequences'],
+]) {
+  for (const [name, stop, expected] of [
+    ['omitted', undefined, undefined],
+    ['empty string', '', undefined],
+    ['empty array', [], undefined],
+    ['all empty', ['', ''], undefined],
+    ['mixed', ['', 'END', '', '\n', '終', 'END'], ['END', '\n', '終', 'END']],
+    ['literal space', ' ', [' ']],
+  ]) {
+    test(`${route} stops: ${name}`, () => {
+      const result = run(route, {...chat, temperature: 0.5, stop});
+      assert.equal(result.status, 0, result.stderr);
+      const body = JSON.parse(result.stdout);
+      const config = route === 'openai-to-gemini' ? body.generationConfig : body;
+      assert.equal(config.temperature, 0.5);
+      assert.equal(Object.hasOwn(config, field), expected !== undefined);
+      assert.deepEqual(config[field], expected);
+    });
+  }
+}
 test('openai-to-gemini rejects remote image URLs without leaking them and keeps data URLs', () => {
   const remoteUrl = 'https://example.org/secret-path.png';
   const remote = run('openai-to-gemini', {
